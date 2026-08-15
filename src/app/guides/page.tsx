@@ -2,6 +2,7 @@ import Link from "next/link";
 import { getGuideScorecards } from "@/db/queries";
 import { PageHeader, pct } from "@/components/ui";
 import RefreshButton from "@/components/RefreshButton";
+import SourceBadge from "@/components/SourceBadge";
 
 export const dynamic = "force-dynamic";
 
@@ -13,12 +14,15 @@ export default async function GuidesPage() {
       <PageHeader eyebrow="03 · Guides" title="The roster" action={<RefreshButton />} />
 
       <div className="flex-1 px-6 py-8 sm:px-10">
-        <p className="mb-6 max-w-2xl text-sm text-ink/55">
-          Confirmation rate and rebooking rate are the numbers that matter —
-          both are checked independently of what a guide reports. Rating is
-          shown, but it's the easiest of the three to game, so it's kept
-          secondary on purpose.
-        </p>
+        <div className="mb-6 flex max-w-2xl flex-wrap items-start gap-3">
+          <p className="text-sm text-ink/55">
+            Confirmation rate and rebooking rate are the numbers that matter —
+            both are checked independently of what a guide reports. Rating is
+            shown, but it's the easiest of the three to game, so it's kept
+            secondary on purpose.
+          </p>
+          <SourceBadge>Confirmation + rebooking: customer-sourced</SourceBadge>
+        </div>
 
         {scorecards.length === 0 ? (
           <p className="text-sm text-ink/55">No guides yet.</p>
@@ -81,6 +85,13 @@ export default async function GuidesPage() {
                     ? "★ " + row.avgRating.toFixed(1) + " avg rating"
                     : "No ratings yet"}
                 </div>
+
+                {row.watchQuality && (
+                  <div className="flex items-center gap-1.5 text-xs text-caramel">
+                    <span className="h-1.5 w-1.5 rounded-full bg-caramel" />
+                    High volume, watch quality
+                  </div>
+                )}
               </Link>
             ))}
           </div>

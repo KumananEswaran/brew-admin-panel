@@ -1,68 +1,82 @@
 import Link from "next/link";
-import { getOverviewStats, getTicketRail, getStalledBookings } from "@/db/queries";
+import {
+  getOverviewStats,
+  getTicketRail,
+  getToursLiveNow,
+  getSatisfactionTrend,
+} from "@/db/queries";
 
 // This page only ever reads straight from Postgres — no cookies/headers/
 // searchParams — so Next.js would otherwise treat it as safe to prerender
 // once at build time and freeze it. Force it to actually query on every
 // request instead, or new bookings never show up after deploy.
 export const dynamic = "force-dynamic";
-import { PageHeader, StatTile, RM, fmtDate } from "@/components/ui";
+import {PageHeader, StatTile, RM, fmtDate} from "@/components/ui";
 import RefreshButton from "@/components/RefreshButton";
 
 const RAIL_COLUMNS = [
-  { status: "new", label: "New order", hint: "Just came in" },
-  { status: "confirmed", label: "Confirmed", hint: "Paid, needs a guide" },
-  { status: "assigned", label: "Assigned", hint: "Guide's got it" },
-  { status: "completed", label: "Completed", hint: "Served" },
+  {status: "new", label: "New order", hint: "Just came in"},
+  {status: "confirmed", label: "Confirmed", hint: "Paid, needs a guide"},
+  {status: "assigned", label: "Assigned", hint: "Guide's got it"},
+  {status: "completed", label: "Completed", hint: "Served"},
 ] as const;
 
 export default async function OverviewPage() {
-  const [stats, rail, stalled] = await Promise.all([
+  const [stats, rail, liveNow, satisfaction] = await Promise.all([
     getOverviewStats(),
     getTicketRail(),
-    getStalledBookings(),
+    getToursLiveNow(),
+    getSatisfactionTrend(),
   ]);
+
+  const tierBreakdown = Object.entries(liveNow.byTier)
+    .map(([tier, n]) => tier + " " + n)
+    .join(" · ");
 
   return (
     <>
-      <PageHeader eyebrow="Back of house" title="Overview" action={<RefreshButton />} />
+      <PageHeader
+        eyebrow="Back of house"
+        title="Overview"
+        action={<RefreshButton />}
+      />
 
       <div className="flex flex-1 flex-col gap-8 px-6 py-8 sm:px-10">
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-          <StatTile label="Total bookings" value={String(stats.totalBookings)} />
-          <StatTile label="Revenue" value={RM(stats.revenue)} sub="all time, demo data" />
+        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
+          <StatTile
+            label="Total bookings"
+            value={String(stats.totalBookings)}
+          />
+          <StatTile label="Revenue" value={RM(stats.revenue)} sub="all time" />
           <StatTile
             label="Open issues"
             value={String(stats.openIssues)}
             sub={stats.openIssues > 0 ? "needs attention" : "all clear"}
           />
           <StatTile label="Active guides" value={String(stats.activeGuides)} />
+          <StatTile
+            label="Tours live now"
+            value={String(liveNow.count)}
+            sub={tierBreakdown || "none right now"}
+          />
+          <StatTile
+            label="Satisfaction (7d)"
+            value={
+              satisfaction.current !== null
+                ? satisfaction.current.toFixed(1)
+                : "—"
+            }
+            sub={
+              satisfaction.n === 0
+                ? "no ratings this week"
+                : satisfaction.delta === null
+                  ? satisfaction.n + " ratings"
+                  : (satisfaction.delta >= 0 ? "↑ " : "↓ ") +
+                    Math.abs(satisfaction.delta).toFixed(1) +
+                    " vs last week"
+            }
+          />
         </div>
-
-        {stalled.length > 0 && (
-          <div className="rounded-xl border border-signal/30 bg-signal/5 p-5">
-            <div className="font-stamp text-xs uppercase tracking-[0.14em] text-signal">
-              Stalled — tour date passed, not marked done
-            </div>
-            <div className="mt-3 flex flex-col gap-2">
-              {stalled.map((b) => (
-                <Link
-                  key={b.id}
-                  href={"/bookings/" + b.id}
-                  className="flex items-center justify-between rounded-lg bg-white/60 px-3 py-2 text-sm hover:bg-white"
-                >
-                  <span>
-                    <b>{b.customerName}</b>{" "}
-                    <span className="text-ink/50">· {b.packageCode}</span>
-                  </span>
-                  <span className="font-stamp text-xs text-ink/50">
-                    {fmtDate(b.tourDate)}
-                  </span>
-                </Link>
-              ))}
-            </div>
-          </div>
-        )}
 
         <div>
           <div className="mb-4 flex items-baseline justify-between">
@@ -112,7 +126,9 @@ export default async function OverviewPage() {
                           {t.customerName}
                         </div>
                         <div className="mt-0.5 flex items-center justify-between text-[11px] text-ink/50">
-                          <span>{t.pax} pax · {fmtDate(t.tourDate)}</span>
+                          <span>
+                            {t.pax} pax · {fmtDate(t.tourDate)}
+                          </span>
                         </div>
                         {t.guideName && (
                           <div className="mt-1 text-[11px] text-jade">

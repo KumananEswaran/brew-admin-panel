@@ -10,6 +10,7 @@ import {
 } from "@/components/ui";
 import BookingControls from "@/components/BookingControls";
 import RefreshButton from "@/components/RefreshButton";
+import TripLinkPanel from "@/components/TripLinkPanel";
 
 export const dynamic = "force-dynamic";
 
@@ -134,6 +135,8 @@ export default async function BookingDetailPage({
               </div>
             </dl>
           </div>
+
+          <TripLinkPanel accessToken={booking.accessToken} />
 
           <div className="rounded-xl border border-ink/10 bg-milk p-5">
             <div className="font-stamp text-[10.5px] uppercase tracking-[0.14em] text-ink/45">

@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { getGuideDetail } from "@/db/queries";
 import { PageHeader, BookingStatusPill, RM, fmtDate, pct } from "@/components/ui";
 import GuideActiveToggle from "@/components/GuideActiveToggle";
+import SourceBadge from "@/components/SourceBadge";
 
 export const dynamic = "force-dynamic";
 
@@ -106,8 +107,11 @@ export default async function GuideDetailPage({
             </div>
 
             <div className="rounded-xl border border-ink/10 bg-milk p-5">
-              <div className="font-stamp text-[10.5px] uppercase tracking-[0.14em] text-ink/45">
-                Reviews
+              <div className="flex items-center gap-2">
+                <span className="font-stamp text-[10.5px] uppercase tracking-[0.14em] text-ink/45">
+                  Reviews
+                </span>
+                <SourceBadge>Customer-sourced</SourceBadge>
               </div>
               {reviews.length === 0 ? (
                 <p className="mt-2 text-sm text-ink/55">

@@ -75,6 +75,86 @@ export async function getStalledBookings() {
     .orderBy(bookings.tourDate);
 }
 
+// A tour is "silent" once the guide has marked it done but the customer
+// has gone quiet — no feedback, no confirmation on their side at all. This
+// is the direct anti-whaling check: a guide's own "completed" mark means
+// nothing on its own without something independent to weigh it against.
+export async function getSilenceFlags() {
+  const rows = await db
+    .select({
+      id: bookings.id,
+      customerName: bookings.customerName,
+      packageCode: bookings.packageCode,
+      guideCompletedAt: bookings.guideCompletedAt,
+      guideName: guides.name,
+      hoursSince: sql<string>`extract(epoch from (now() - ${bookings.guideCompletedAt})) / 3600`,
+    })
+    .from(bookings)
+    .leftJoin(guides, eq(bookings.guideId, guides.id))
+    .leftJoin(feedback, eq(feedback.bookingId, bookings.id))
+    .where(
+      and(
+        eq(bookings.status, "completed"),
+        isNotNull(bookings.guideCompletedAt),
+        sql`${feedback.id} is null`
+      )
+    )
+    .orderBy(desc(sql`extract(epoch from (now() - ${bookings.guideCompletedAt}))`));
+
+  return rows.map((r) => ({ ...r, hoursSince: Math.round(Number(r.hoursSince)) }));
+}
+
+// bookings currently mid-trip: assigned to a guide, and today falls inside
+// [tourDate, tourDate + nights]
+export async function getToursLiveNow() {
+  const rows = await db
+    .select({
+      id: bookings.id,
+      customerName: bookings.customerName,
+      packageCode: bookings.packageCode,
+      guideName: guides.name,
+    })
+    .from(bookings)
+    .leftJoin(guides, eq(bookings.guideId, guides.id))
+    .where(
+      and(
+        eq(bookings.status, "assigned"),
+        sql`now() >= ${bookings.tourDate}`,
+        sql`now() < ${bookings.tourDate} + (${bookings.nights} || ' days')::interval`
+      )
+    );
+
+  const byTier: Record<string, number> = {};
+  for (const r of rows) byTier[r.packageCode] = (byTier[r.packageCode] ?? 0) + 1;
+
+  return { tours: rows, count: rows.length, byTier };
+}
+
+// average rating this week vs. the week before, so a dip is visible before
+// it's a pattern instead of a postmortem
+export async function getSatisfactionTrend() {
+  const [thisWeek] = await db
+    .select({ avg: sql<string>`avg(${feedback.rating})`, n: count() })
+    .from(feedback)
+    .where(sql`${feedback.submittedAt} >= now() - interval '7 days'`);
+
+  const [lastWeek] = await db
+    .select({ avg: sql<string>`avg(${feedback.rating})` })
+    .from(feedback)
+    .where(
+      sql`${feedback.submittedAt} >= now() - interval '14 days' and ${feedback.submittedAt} < now() - interval '7 days'`
+    );
+
+  const current = thisWeek?.avg ? Number(thisWeek.avg) : null;
+  const prior = lastWeek?.avg ? Number(lastWeek.avg) : null;
+
+  return {
+    current,
+    n: thisWeek?.n ?? 0,
+    delta: current !== null && prior !== null ? current - prior : null,
+  };
+}
+
 // ---------- Bookings ----------
 
 export async function getBookings() {
@@ -193,7 +273,23 @@ async function computeGuideScorecard(g: typeof guides.$inferSelect) {
 
 export async function getGuideScorecards() {
   const allGuides = await db.select().from(guides).orderBy(guides.name);
-  return Promise.all(allGuides.map(computeGuideScorecard));
+  const rows = await Promise.all(allGuides.map(computeGuideScorecard));
+
+  // flag guides carrying more volume than average while rating below
+  // average — not a verdict, just a prompt to actually look
+  const rated = rows.filter((r) => r.avgRating !== null);
+  const avgRatingAcrossGuides =
+    rated.length > 0 ? rated.reduce((s, r) => s + (r.avgRating ?? 0), 0) / rated.length : null;
+  const avgTours = rows.reduce((s, r) => s + r.toursCompleted, 0) / Math.max(1, rows.length);
+
+  return rows.map((r) => ({
+    ...r,
+    watchQuality:
+      avgRatingAcrossGuides !== null &&
+      r.avgRating !== null &&
+      r.toursCompleted > avgTours &&
+      r.avgRating < avgRatingAcrossGuides,
+  }));
 }
 
 export async function getGuideDetail(id: number) {
