@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getBookingDetail } from "@/db/queries";
+
+export const dynamic = "force-dynamic";
 import {
   PageHeader,
   BookingStatusPill,

@@ -1,4 +1,6 @@
 import { getFinanceByTier } from "@/db/queries";
+
+export const dynamic = "force-dynamic";
 import { PageHeader, StatTile, RM } from "@/components/ui";
 import RefreshButton from "@/components/RefreshButton";
 

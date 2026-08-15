@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { getBookings } from "@/db/queries";
+
+export const dynamic = "force-dynamic";
 import { PageHeader, BookingStatusPill, RM, fmtDate } from "@/components/ui";
 import RefreshButton from "@/components/RefreshButton";
 

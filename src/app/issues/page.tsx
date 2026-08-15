@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { getIssuesFeed } from "@/db/queries";
+
+export const dynamic = "force-dynamic";
 import { PageHeader, IssueStatusPill, fmtDate } from "@/components/ui";
 import RefreshButton from "@/components/RefreshButton";
 import IssueActions from "@/components/IssueActions";

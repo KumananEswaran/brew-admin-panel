@@ -1,4 +1,6 @@
 import { getGuideScorecards } from "@/db/queries";
+
+export const dynamic = "force-dynamic";
 import { PageHeader, pct } from "@/components/ui";
 import RefreshButton from "@/components/RefreshButton";
 

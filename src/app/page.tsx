@@ -1,5 +1,11 @@
 import Link from "next/link";
 import { getOverviewStats, getTicketRail, getStalledBookings } from "@/db/queries";
+
+// This page only ever reads straight from Postgres — no cookies/headers/
+// searchParams — so Next.js would otherwise treat it as safe to prerender
+// once at build time and freeze it. Force it to actually query on every
+// request instead, or new bookings never show up after deploy.
+export const dynamic = "force-dynamic";
 import { PageHeader, StatTile, RM, fmtDate } from "@/components/ui";
 import RefreshButton from "@/components/RefreshButton";
 
