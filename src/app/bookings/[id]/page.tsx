@@ -16,6 +16,7 @@ type Profile = {
   interest?: string[];
   stayTier?: string;
   room?: string;
+  roomConnected?: boolean;
 };
 
 type Progress = {
@@ -51,6 +52,8 @@ const ROOM_LABEL: Record<string, string> = {
   single: "A single room",
   double: "One bed",
   twin: "Twin beds",
+  shared: "Shared room",
+  separate: "Separate rooms",
   together: "One room together",
   split: "Split across rooms",
   any: "No preference",
@@ -174,6 +177,7 @@ export default async function BookingDetailPage({
                   <dt className="text-xs text-ink/45">Room</dt>
                   <dd className="font-medium text-jade">
                     {ROOM_LABEL[progress.profile.room ?? ""] ?? "—"}
+                    {progress.profile.roomConnected ? " (connected preferred)" : ""}
                   </dd>
                 </div>
               </dl>
