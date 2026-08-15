@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -17,8 +18,11 @@ export default function Sidebar() {
   return (
     <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col bg-ink text-milk md:flex">
       <div className="px-6 py-7">
-        <span className="font-stamp text-xs uppercase tracking-[0.28em] text-milk/90">
-          K · IPOH · CHI
+        <span className="flex items-center gap-2">
+          <Image src="/brand/jom-icon-white.png" alt="" width={22} height={22} className="h-5.5 w-5.5" priority aria-hidden />
+          <span className="font-stamp text-xs uppercase tracking-[0.28em] text-milk/90">
+            K · IPOH · CHI
+          </span>
         </span>
         <span className="mt-1 block font-stamp text-[10px] uppercase tracking-[0.2em] text-caramel">
           Back of house
