@@ -145,58 +145,96 @@ export async function markGuideCompleted(bookingId: number) {
 
 // ---------- Guides / KPIs ----------
 
+async function computeGuideScorecard(g: typeof guides.$inferSelect) {
+  const completed = await db
+    .select({ n: count() })
+    .from(bookings)
+    .where(and(eq(bookings.guideId, g.id), eq(bookings.status, "completed")));
+
+  const confirmedBoth = await db
+    .select({ n: count() })
+    .from(bookings)
+    .innerJoin(feedback, eq(feedback.bookingId, bookings.id))
+    .where(
+      and(
+        eq(bookings.guideId, g.id),
+        isNotNull(bookings.guideCompletedAt)
+      )
+    );
+
+  const ratingRow = await db
+    .select({ avg: sql<string>`avg(${feedback.rating})` })
+    .from(bookings)
+    .innerJoin(feedback, eq(feedback.bookingId, bookings.id))
+    .where(eq(bookings.guideId, g.id));
+
+  // rebooking rate: of this guide's distinct customers, how many show
+  // up on more than one of the guide's bookings
+  const customerCounts = await db
+    .select({ email: bookings.email, n: count() })
+    .from(bookings)
+    .where(eq(bookings.guideId, g.id))
+    .groupBy(bookings.email);
+
+  const distinctCustomers = customerCounts.length;
+  const repeatCustomers = customerCounts.filter((c) => c.n > 1).length;
+  const toursCompleted = completed[0]?.n ?? 0;
+
+  return {
+    guide: g,
+    toursCompleted,
+    confirmationRate:
+      toursCompleted > 0 ? (confirmedBoth[0]?.n ?? 0) / toursCompleted : null,
+    rebookingRate:
+      distinctCustomers > 0 ? repeatCustomers / distinctCustomers : null,
+    avgRating: ratingRow[0]?.avg ? Number(ratingRow[0].avg) : null,
+  };
+}
+
 export async function getGuideScorecards() {
   const allGuides = await db.select().from(guides).orderBy(guides.name);
+  return Promise.all(allGuides.map(computeGuideScorecard));
+}
 
-  const rows = await Promise.all(
-    allGuides.map(async (g) => {
-      const completed = await db
-        .select({ n: count() })
-        .from(bookings)
-        .where(and(eq(bookings.guideId, g.id), eq(bookings.status, "completed")));
+export async function getGuideDetail(id: number) {
+  const [guide] = await db.select().from(guides).where(eq(guides.id, id)).limit(1);
+  if (!guide) return null;
 
-      const confirmedBoth = await db
-        .select({ n: count() })
-        .from(bookings)
-        .innerJoin(feedback, eq(feedback.bookingId, bookings.id))
-        .where(
-          and(
-            eq(bookings.guideId, g.id),
-            isNotNull(bookings.guideCompletedAt)
-          )
-        );
+  const scorecard = await computeGuideScorecard(guide);
 
-      const ratingRow = await db
-        .select({ avg: sql<string>`avg(${feedback.rating})` })
-        .from(bookings)
-        .innerJoin(feedback, eq(feedback.bookingId, bookings.id))
-        .where(eq(bookings.guideId, g.id));
-
-      // rebooking rate: of this guide's distinct customers, how many show
-      // up on more than one of the guide's bookings
-      const customerCounts = await db
-        .select({ email: bookings.email, n: count() })
-        .from(bookings)
-        .where(eq(bookings.guideId, g.id))
-        .groupBy(bookings.email);
-
-      const distinctCustomers = customerCounts.length;
-      const repeatCustomers = customerCounts.filter((c) => c.n > 1).length;
-      const toursCompleted = completed[0]?.n ?? 0;
-
-      return {
-        guide: g,
-        toursCompleted,
-        confirmationRate:
-          toursCompleted > 0 ? (confirmedBoth[0]?.n ?? 0) / toursCompleted : null,
-        rebookingRate:
-          distinctCustomers > 0 ? repeatCustomers / distinctCustomers : null,
-        avgRating: ratingRow[0]?.avg ? Number(ratingRow[0].avg) : null,
-      };
+  const guideBookings = await db
+    .select({
+      id: bookings.id,
+      customerName: bookings.customerName,
+      packageCode: bookings.packageCode,
+      pax: bookings.pax,
+      tourDate: bookings.tourDate,
+      totalPrice: bookings.totalPrice,
+      status: bookings.status,
+      guideCompletedAt: bookings.guideCompletedAt,
     })
-  );
+    .from(bookings)
+    .where(eq(bookings.guideId, id))
+    .orderBy(desc(bookings.tourDate));
 
-  return rows;
+  const reviews = await db
+    .select({
+      rating: feedback.rating,
+      comment: feedback.comment,
+      submittedAt: feedback.submittedAt,
+      customerName: bookings.customerName,
+      packageCode: bookings.packageCode,
+    })
+    .from(feedback)
+    .innerJoin(bookings, eq(feedback.bookingId, bookings.id))
+    .where(eq(bookings.guideId, id))
+    .orderBy(desc(feedback.submittedAt));
+
+  return { ...scorecard, bookings: guideBookings, reviews };
+}
+
+export async function setGuideActive(id: number, active: boolean) {
+  await db.update(guides).set({ active }).where(eq(guides.id, id));
 }
 
 // ---------- Finance ----------
@@ -213,6 +251,26 @@ export async function getFinanceByTier() {
     .groupBy(bookings.packageCode);
 
   return rows.map((r) => ({ ...r, revenue: Number(r.revenue) }));
+}
+
+export async function getCancellationStats() {
+  const [totalRow] = await db.select({ n: count() }).from(bookings);
+  const [cancelledRow] = await db
+    .select({
+      n: count(),
+      lostRevenue: sql<string>`coalesce(sum(${bookings.totalPrice}), 0)`,
+    })
+    .from(bookings)
+    .where(eq(bookings.status, "cancelled"));
+
+  const total = totalRow?.n ?? 0;
+  const cancelled = cancelledRow?.n ?? 0;
+
+  return {
+    cancelledCount: cancelled,
+    cancellationRate: total > 0 ? cancelled / total : null,
+    lostRevenue: Number(cancelledRow?.lostRevenue ?? 0),
+  };
 }
 
 export async function getPackagesLookup() {

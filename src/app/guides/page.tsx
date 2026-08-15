@@ -1,8 +1,9 @@
+import Link from "next/link";
 import { getGuideScorecards } from "@/db/queries";
-
-export const dynamic = "force-dynamic";
 import { PageHeader, pct } from "@/components/ui";
 import RefreshButton from "@/components/RefreshButton";
+
+export const dynamic = "force-dynamic";
 
 export default async function GuidesPage() {
   const scorecards = await getGuideScorecards();
@@ -24,9 +25,10 @@ export default async function GuidesPage() {
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {scorecards.map((row) => (
-              <div
+              <Link
+                href={"/guides/" + row.guide.id}
                 key={row.guide.id}
-                className="flex flex-col gap-4 rounded-xl border border-ink/10 bg-milk p-5"
+                className="flex flex-col gap-4 rounded-xl border border-ink/10 bg-milk p-5 transition-colors hover:border-caramel/50"
               >
                 <div className="flex items-center justify-between">
                   <div>
@@ -79,7 +81,7 @@ export default async function GuidesPage() {
                     ? "★ " + row.avgRating.toFixed(1) + " avg rating"
                     : "No ratings yet"}
                 </div>
-              </div>
+              </Link>
             ))}
           </div>
         )}

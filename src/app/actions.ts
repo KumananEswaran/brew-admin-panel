@@ -6,6 +6,7 @@ import {
   setBookingStatus as setBookingStatusQuery,
   markGuideCompleted as markGuideCompletedQuery,
   setIssueStatus as setIssueStatusQuery,
+  setGuideActive as setGuideActiveQuery,
 } from "@/db/queries";
 
 export async function assignGuideAction(bookingId: number, guideId: number | null) {
@@ -39,5 +40,12 @@ export async function setIssueStatusAction(
 ) {
   await setIssueStatusQuery(issueId, status);
   revalidatePath("/issues");
+  revalidatePath("/");
+}
+
+export async function setGuideActiveAction(guideId: number, active: boolean) {
+  await setGuideActiveQuery(guideId, active);
+  revalidatePath("/guides/" + guideId);
+  revalidatePath("/guides");
   revalidatePath("/");
 }

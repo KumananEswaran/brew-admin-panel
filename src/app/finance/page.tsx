@@ -1,8 +1,8 @@
-import { getFinanceByTier } from "@/db/queries";
+import { getFinanceByTier, getCancellationStats } from "@/db/queries";
+import { PageHeader, StatTile, RM, pct } from "@/components/ui";
+import RefreshButton from "@/components/RefreshButton";
 
 export const dynamic = "force-dynamic";
-import { PageHeader, StatTile, RM } from "@/components/ui";
-import RefreshButton from "@/components/RefreshButton";
 
 const TIER_COLOR: Record<string, string> = {
   "KOPI-O": "bg-ink/25",
@@ -11,7 +11,10 @@ const TIER_COLOR: Record<string, string> = {
 };
 
 export default async function FinancePage() {
-  const rows = await getFinanceByTier();
+  const [rows, cancellation] = await Promise.all([
+    getFinanceByTier(),
+    getCancellationStats(),
+  ]);
   const total = rows.reduce((s, r) => s + r.revenue, 0);
   const totalBookings = rows.reduce((s, r) => s + r.n, 0);
   const max = Math.max(1, ...rows.map((r) => r.revenue));
@@ -21,12 +24,21 @@ export default async function FinancePage() {
       <PageHeader eyebrow="04 · Finance" title="Revenue by tier" action={<RefreshButton />} />
 
       <div className="flex-1 px-6 py-8 sm:px-10">
-        <div className="mb-8 grid grid-cols-2 gap-4 sm:grid-cols-3">
+        <div className="mb-8 grid grid-cols-2 gap-4 sm:grid-cols-4">
           <StatTile label="Total revenue" value={RM(total)} sub="excludes cancelled" />
           <StatTile label="Bookings counted" value={String(totalBookings)} />
           <StatTile
             label="Average order"
             value={totalBookings > 0 ? RM(total / totalBookings) : "—"}
+          />
+          <StatTile
+            label="Cancellation rate"
+            value={pct(cancellation.cancellationRate)}
+            sub={
+              cancellation.cancelledCount > 0
+                ? cancellation.cancelledCount + " orders · " + RM(cancellation.lostRevenue) + " lost"
+                : "none yet"
+            }
           />
         </div>
 
