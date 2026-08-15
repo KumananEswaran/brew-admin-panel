@@ -1,8 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getBookingDetail } from "@/db/queries";
-
-export const dynamic = "force-dynamic";
 import {
   PageHeader,
   BookingStatusPill,
@@ -11,6 +9,9 @@ import {
   fmtDate,
 } from "@/components/ui";
 import BookingControls from "@/components/BookingControls";
+import RefreshButton from "@/components/RefreshButton";
+
+export const dynamic = "force-dynamic";
 
 type Profile = {
   group?: string;
@@ -85,12 +86,15 @@ export default async function BookingDetailPage({
         eyebrow={"Booking #" + booking.id}
         title={booking.customerName}
         action={
-          <Link
-            href="/bookings"
-            className="font-stamp text-xs uppercase tracking-wide text-ink/50 hover:text-ink"
-          >
-            ← All bookings
-          </Link>
+          <div className="flex items-center gap-4">
+            <Link
+              href="/bookings"
+              className="font-stamp text-xs uppercase tracking-wide text-ink/50 hover:text-ink"
+            >
+              ← All bookings
+            </Link>
+            <RefreshButton />
+          </div>
         }
       />
 
