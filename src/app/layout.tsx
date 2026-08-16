@@ -32,7 +32,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="en"
       className={`${bricolage.variable} ${instrument.variable} ${jetbrains.variable} h-full antialiased`}
     >
-      <body className="flex min-h-full bg-milk-2 text-ink">
+      <body className="flex min-h-full flex-col bg-milk-2 text-ink">
         <Sidebar />
         <div className="flex min-h-screen flex-1 flex-col md:pl-60">
           {children}
